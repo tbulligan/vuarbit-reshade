@@ -24,10 +24,25 @@
     #define RESHADE_DEPTH_LINEARIZATION_FAR_PLANE 1000.0
 #endif
 
-#define VUARBIT_ACUITY_H ((BUFFER_HEIGHT > 540) ? 540 : BUFFER_HEIGHT)
-#define VUARBIT_ACUITY_W ((BUFFER_HEIGHT > 540) ? ((BUFFER_WIDTH * 540) / BUFFER_HEIGHT) : BUFFER_WIDTH)
-#define VUARBIT_QUARTER_W ((BUFFER_WIDTH > 4) ? (BUFFER_WIDTH / 4) : 1)
-#define VUARBIT_QUARTER_H ((BUFFER_HEIGHT > 4) ? (BUFFER_HEIGHT / 4) : 1)
+#if BUFFER_HEIGHT > 540
+    #define VUARBIT_ACUITY_H 540
+    #define VUARBIT_ACUITY_W ((BUFFER_WIDTH * 540) / BUFFER_HEIGHT)
+#else
+    #define VUARBIT_ACUITY_H BUFFER_HEIGHT
+    #define VUARBIT_ACUITY_W BUFFER_WIDTH
+#endif
+
+#if BUFFER_WIDTH > 4
+    #define VUARBIT_QUARTER_W (BUFFER_WIDTH / 4)
+#else
+    #define VUARBIT_QUARTER_W 1
+#endif
+
+#if BUFFER_HEIGHT > 4
+    #define VUARBIT_QUARTER_H (BUFFER_HEIGHT / 4)
+#else
+    #define VUARBIT_QUARTER_H 1
+#endif
 
 // ============================================================================
 // Runtime Inputs & UI Uniforms
