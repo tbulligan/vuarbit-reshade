@@ -1,0 +1,64 @@
+# Vuarbit for ReShade
+
+First-person clinical vision impairment simulator for PC games via [ReShade](https://reshade.me/) (DX9/10/11/12, Vulkan, OpenGL), ported from **[Vuarbit](https://vuarbit.bulligan.com)**.
+
+Experience photorealistic single-player first-person worlds (open-world games, driving sims, walking sims) through medically modeled ocular optics and retinal pathologies—using the game's live 3D depth buffer and dynamic scene brightness.
+
+> **Interactive 3D & Quest VR version:** Try zero-install clinical scenes (Exam Room, Car Passenger, Bus Stop, Computer, Classroom) and dual-eye WebXR stereo VR at **[vuarbit.bulligan.com](https://vuarbit.bulligan.com)**.
+
+---
+
+## Features
+
+- **15 Built-In Clinical Presets** (selectable directly inside the ReShade UI dropdown, plus editable `.ini` presets):
+  - **Profiles:** Frut (Childhood Aphakia `+13/+17 D`), Grant (Adult Pseudophakic IOL with 3-pair glasses switcher), Normal Vision (`20/20`)
+  - **Eye Conditions:** Crabb (2013) Glaucoma, Wet AMD (Amsler metamorphopsia + perceptual scotoma), Nuclear & Cortical Cataracts, Diabetic Retinopathy, Retinitis Pigmentosa (tunnel + nyctalopia), Ocular Albinism (`3.8 Hz` nystagmus + photophobia)
+  - **Refraction & Color:** Deuteranopia / Protanopia / Tritanopia (Machado 2009), Achromatopsia (Purkinje rod monochromacy), Myopia (`-4 D`), Astigmatism (Jackson cross-cylinder + Conoid of Sturm), Presbyopia, Low Vision (`20/200` separable perceptual MAR acuity pass)
+- **Live 3D Depth Buffer Optics:** Real vergence-based Circle of Confusion (Myopia, Presbyopia, Aphakia `+13/+17 D`, fixed-plane Monofocal IOL), automatic center-screen accommodation, and perspective-exact 3D foreground diplopia rivalry.
+- **Auto Scene Brightness & SDR Highlight Recovery:** Live `16×16` luminance pass automatically drives night pupil dilation, RP nyctalopia, HOA glare streaks, and albinism photophobia as you move between sunny exteriors and dark interiors. Invertible highlight shoulder preserves the game's exact tonemapping in Normal Vision while restoring headlight/sun glare punch.
+- **Zero Dependencies Beyond `ReShade.fxh`:** Drop one file (`Vuarbit.fx`) into your game's ReShade folder.
+
+---
+
+## Installation
+
+1. Install [ReShade](https://reshade.me/) (5.x or 6.x) into a **single-player** PC game (single-player is required for 3D depth buffer access; anti-cheat disables depth in multiplayer games).
+2. Copy `reshade-shaders/Shaders/Vuarbit.fx` into your game's `reshade-shaders/Shaders/` directory.
+3. *(Optional)* Copy `Presets/*.ini` into your game folder (or ReShade presets folder) if you want standalone tweakable `.ini` files.
+4. Launch the game, press **Home** to open ReShade, and enable **`Vuarbit Clinical Vision Simulator` (`Vuarbit.fx`)**.
+
+---
+
+## Quick Setup & Calibration
+
+### 1. Pick a Condition
+- Use the **`Clinical Preset`** dropdown inside **`Quick Controls`** to switch between all 15 clinical profiles immediately, or choose **`Custom (Sliders Below)`** (or load a `Presets/*.ini` file) to adjust individual parameters.
+- Toggle **`Glasses`** (`Preset Default` / `Force On` / `Force Off`) and **`Compare Normal Vision (20/20)`** anytime.
+
+### 2. Calibrate 3D Depth (30 seconds, per game)
+1. In ReShade's **Add-ons → Generic Depth** tab, ensure the active 3D scene depth buffer is checked (and `RESHADE_DEPTH_INPUT_IS_REVERSED` / `UPSIDE_DOWN` match the game).
+2. Open `Vuarbit.fx` → **`Depth & Game Calibration`** → set **`Depth Source`** to **`Debug Depth (Meters)`**.
+3. Adjust **`Depth Scale (Meters)`** until nearby objects (`~1–2.5 m`) appear yellow/green, midground (`2.5–6 m`) green/cyan, and distant buildings/hills blue/white.
+4. Switch **`Depth Source`** back to **`Auto Depth Buffer (3D)`** and set **`Game Vertical FOV (deg)`** to match your game's vertical FOV.
+5. If a game has no usable depth buffer, switch **`Depth Source`** to **`Fixed Distance (No Depth)`**—acuity, macular/retinal pathologies, CVD, cataracts, glare, and diplopia still work cleanly.
+
+### 3. Keeping Game HUD / Menus Sharp (UI Masking)
+ReShade runs after the game draws its HUD, so heavy blur or scotomas will affect menus and minimaps unless masked:
+- **Static UI Mask (`UIMask.fx` — e.g. Reality Redemption UI Masking):** Place `Vuarbit.fx` **between `UIMask_Top` and `UIMask_Bottom`** in the ReShade technique list. Static HUD elements stay crisp while the 3D world gets full clinical optics.
+- **Dynamic UI Exclusion ([REST — ReShade Effect Shader Toggler](https://github.com/4lex4nder/ReshadeEffectShaderToggler)):** For moving HUDs/subtitles/pause menus, configure a REST group to inject `Vuarbit.fx` right before the game's UI draw calls.
+- **Accessibility QA Tip:** Disable UI masking when you *want* to test how readable a game's own HUD, subtitles, and icons are under Low Vision, AMD, Cataracts, Presbyopia, or Color Vision Deficiency.
+
+---
+
+## Known Limitations vs Vuarbit Web / VR
+
+- **SDR Backbuffer:** Most PC games expose tonemapped SDR rather than pre-tonemap linear HDR; glare/starbursts use an invertible highlight shoulder approximation (`SDR Highlight Recovery`).
+- **Single-Eye Flat Screen:** No dual-eye independent OD/OS stereo rendering (use [vuarbit.bulligan.com](https://vuarbit.bulligan.com) on Meta Quest WebXR for true stereo OD/OS simulation).
+- **No Audio:** Tinnitus synthesis is not included in ReShade FX.
+
+---
+
+## License & Attribution
+
+Licensed under **GNU General Public License v3.0** ([LICENSE](LICENSE)).  
+Created by **Tomaso Bulligan** · Support: `vuarbit@bulligan.com` · [vuarbit.bulligan.com](https://vuarbit.bulligan.com)
