@@ -132,12 +132,12 @@ uniform int DepthMode <
 > = 0;
 
 uniform float DepthScaleMeters <
-    ui_type = "slider";
-    ui_min = 0.05; ui_max = 20.0; ui_step = 0.05;
+    ui_type = "drag";
+    ui_min = 0.001; ui_max = 20.0; ui_step = 0.005;
     ui_label = "Depth Scale (Meters)";
-    ui_tooltip = "Calibrates ReShade linear depth to meters. Use Debug Depth: Red <1m, Yellow 1-2.5m, Green 2.5-6m, Cyan 6-15m, Blue 15-40m.";
+    ui_tooltip = "Calibrates ReShade linear depth to meters (drag or double-click to type). Use Debug Depth: Red <1m, Yellow 1-2.5m, Green 2.5-6m, Cyan 6-15m, Blue 15-40m.";
     ui_category = "Depth & Game Calibration";
-> = 1.0;
+> = 0.15;
 
 uniform float FallbackDistanceM <
     ui_type = "slider";
