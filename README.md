@@ -42,11 +42,38 @@ Experience photorealistic single-player first-person worlds (open-world games, d
 4. Switch **`Depth Source`** back to **`Auto Depth Buffer (3D)`** and set **`Game Vertical FOV (deg)`** to match your game's vertical FOV.
 5. If a game has no usable depth buffer, switch **`Depth Source`** to **`Fixed Distance (No Depth)`**—acuity, macular/retinal pathologies, CVD, cataracts, glare, and diplopia still work cleanly.
 
-### 3. Keeping Game HUD / Menus Sharp (UI Masking)
-ReShade runs after the game draws its HUD, so heavy blur or scotomas will affect menus and minimaps unless masked:
-- **Static UI Mask (`UIMask.fx` — e.g. Reality Redemption UI Masking):** Place `Vuarbit.fx` **between `UIMask_Top` and `UIMask_Bottom`** in the ReShade technique list. Static HUD elements stay crisp while the 3D world gets full clinical optics.
-- **Dynamic UI Exclusion ([REST — ReShade Effect Shader Toggler](https://github.com/4lex4nder/ReshadeEffectShaderToggler)):** For moving HUDs/subtitles/pause menus, configure a REST group to inject `Vuarbit.fx` right before the game's UI draw calls.
-- **Accessibility QA Tip:** Disable UI masking when you *want* to test how readable a game's own HUD, subtitles, and icons are under Low Vision, AMD, Cataracts, Presbyopia, or Color Vision Deficiency.
+### 3. Keeping Game HUD / Menus Sharp (Pre-HUD Rendering)
+ReShade runs after the game draws its HUD, so heavy blur or scotomas affect menus, minimaps, and subtitles unless excluded:
+- **Cross-Game Dynamic UI Exclusion ([REST — ReShade Effect Shader Toggler](https://github.com/4lex4nder/ReshadeEffectShaderToggler)):** Requires ReShade with **Full Add-on Support**; configure a REST group to inject `Vuarbit.fx` right before the game's UI draw calls.
+
+<details>
+<summary><strong>Verified Game Recipe: Cyberpunk 2077 (Depth + Clean HUD &amp; Subtitles)</strong></summary>
+
+1. **Depth Calibration (`Vuarbit.fx` → `Depth & Game Calibration`):**
+   - Set **`Depth Scale (Meters)`** to **`0.007`** (and keep `RESHADE_DEPTH_INPUT_IS_REVERSED=1`, `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN=0` in ReShade Generic Depth).
+2. **Pre-HUD Stack (keeps HUD, minimap, and subtitles sharp):**
+   - Install **ReShade** with **Full Add-on Support**.
+   - Install **RED4ext**, **Cyber Engine Tweaks (CET)**, and **REDGraph** (ensure every plugin version matches your installed game patch).
+   - Install **ClearFrame Standalone** (Nexus Mods) — injects ReShade before `DrawHUD` without needing `Mod Settings`, `Codeware`, `ArchiveXL`, or `redscript`.
+3. **Important:** Disable **DLSS Frame Generation** in-game graphics settings (DLSS FG + ClearFrame triggers a `DXGI_ERROR_INVALID_CALL` GPU crash).
+
+</details>
+
+### 4. Accessibility QA Workflow (Game Developers)
+Use `Vuarbit.fx` as a zero-SDK, engine-agnostic playtest tool on Unreal, Unity, Godot, or custom PC builds without modifying game code:
+- **Pre-HUD ON:** audit world readability, lighting transitions, signage, and silhouette contrast.
+- **Pre-HUD OFF (vanilla ReShade default — no REST/ClearFrame needed):** audit subtitle sizing/contrast, minimaps, reticles, and color-coded UI under Low Vision, AMD, Cataracts, Presbyopia, or Color Vision Deficiency.
+- Bind ReShade **Next/Previous Preset** keys (or toggle **`Compare Normal Vision (20/20)`**) to sweep all 15 clinical profiles during a single playtest session.
+
+---
+
+## Vuarbit Ecosystem
+
+| Target | Best For |
+| --- | --- |
+| **[Vuarbit Web & Quest VR](https://vuarbit.bulligan.com)** | Zero-install 3D clinical scenes & true dual-eye stereo OD/OS VR |
+| **Vuarbit Browser Extension (`vuarbit-ext`)** | Live web pages, Figma prototypes, and fullscreen video |
+| **Vuarbit for ReShade** *(this repo)* | Any single-player PC game or local dev build with 3D depth |
 
 ---
 

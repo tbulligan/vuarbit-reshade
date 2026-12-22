@@ -2496,7 +2496,7 @@ float4 VuarbitMainPS(float4 vpos : SV_Position, float2 uv : TEXCOORD) : SV_Targe
 
 technique Vuarbit <
     ui_label = "Vuarbit Clinical Vision Simulator";
-    ui_tooltip = "First-person clinical vision simulator (vuarbit.bulligan.com). Place between UIMask_Top and UIMask_Bottom to keep game HUD sharp.";
+    ui_tooltip = "First-person clinical vision simulator (vuarbit.bulligan.com).";
 > {
     pass Linearize {
         VertexShader = PostProcessVS;
