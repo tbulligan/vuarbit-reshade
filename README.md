@@ -6,6 +6,8 @@ Experience photorealistic single-player first-person worlds (open-world games, d
 
 > **Interactive 3D & Quest VR version:** Try zero-install clinical scenes (Exam Room, Car Passenger, Bus Stop, Computer, Classroom) and dual-eye WebXR stereo VR at **[vuarbit.bulligan.com](https://vuarbit.bulligan.com)**.
 
+![Vuarbit for ReShade running Double Vision with sharp Pre-HUD UI in Cyberpunk 2077](docs/cyberpunk-double-vision.jpg)
+
 ---
 
 ## Features
@@ -71,8 +73,8 @@ Use `Vuarbit.fx` as a zero-SDK, engine-agnostic playtest tool on Unreal, Unity, 
 
 | Target | Best For |
 | --- | --- |
-| **[Vuarbit Web & Quest VR](https://vuarbit.bulligan.com)** | Zero-install 3D clinical scenes & true dual-eye stereo OD/OS VR |
-| **Vuarbit Browser Extension (`vuarbit-ext`)** | Live web pages, Figma prototypes, and fullscreen video |
+| **[Vuarbit Web & Quest VR](https://vuarbit.bulligan.com/)** | Zero-install 3D clinical scenes & true dual-eye stereo OD/OS VR |
+| **[Vuarbit Vision Overlay (Chrome Web Store)](https://chromewebstore.google.com/detail/vuarbit-vision-overlay/becncnncemhmmkcilhfbjepelccnllil)** | Live web pages, Figma prototypes, and fullscreen video |
 | **Vuarbit for ReShade** *(this repo)* | Any single-player PC game or local dev build with 3D depth |
 
 ---
