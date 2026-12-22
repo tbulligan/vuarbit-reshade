@@ -10,11 +10,11 @@ Experience photorealistic single-player first-person worlds (open-world games, d
 
 ## Features
 
-- **15 Built-In Clinical Presets** (selectable directly inside the ReShade UI dropdown, plus editable `.ini` presets):
-  - **Profiles:** Frut (Childhood Aphakia `+13/+17 D`), Grant (Adult Pseudophakic IOL with 3-pair glasses switcher), Normal Vision (`20/20`)
+- **14 Built-In Clinical Presets** (selectable directly inside the ReShade UI dropdown, plus editable `.ini` presets):
+  - **Profiles:** Frut (Childhood Aphakia `+13/+17 D`), Grant (Adult Pseudophakic IOL with 3-pair glasses switcher)
   - **Eye Conditions:** Crabb (2013) Glaucoma, Wet AMD (Amsler metamorphopsia + perceptual scotoma), Nuclear & Cortical Cataracts, Diabetic Retinopathy, Retinitis Pigmentosa (tunnel + nyctalopia), Ocular Albinism (`3.8 Hz` nystagmus + photophobia)
   - **Refraction & Color:** Deuteranopia / Protanopia / Tritanopia (Machado 2009), Achromatopsia (Purkinje rod monochromacy), Myopia (`-4 D`), Astigmatism (Jackson cross-cylinder + Conoid of Sturm), Presbyopia, Low Vision (`20/200` separable perceptual MAR acuity pass)
-- **Live 3D Depth Buffer Optics:** Real vergence-based Circle of Confusion (Myopia, Presbyopia, Aphakia `+13/+17 D`, fixed-plane Monofocal IOL), automatic center-screen accommodation, and perspective-exact 3D foreground diplopia rivalry.
+- **Live 3D Depth Buffer Optics:** Real vergence-based Circle of Confusion (Myopia, Presbyopia, Aphakia `+13/+17 D`, fixed-plane Monofocal IOL), physiological accommodative range, and perspective-exact 3D foreground diplopia rivalry.
 - **Auto Scene Brightness & SDR Highlight Recovery:** Live `16×16` luminance pass automatically drives night pupil dilation, RP nyctalopia, HOA glare streaks, and albinism photophobia as you move between sunny exteriors and dark interiors. Invertible highlight shoulder preserves the game's exact tonemapping in Normal Vision while restoring headlight/sun glare punch.
 - **Zero Dependencies Beyond `ReShade.fxh`:** Drop one file (`Vuarbit.fx`) into your game's ReShade folder.
 
@@ -32,15 +32,15 @@ Experience photorealistic single-player first-person worlds (open-world games, d
 ## Quick Setup & Calibration
 
 ### 1. Pick a Condition
-- Use the **`Clinical Preset`** dropdown inside **`Quick Controls`** to switch between all 15 clinical profiles immediately, or choose **`Custom (Sliders Below)`** (or load a `Presets/*.ini` file) to adjust individual parameters.
-- Toggle **`Glasses`** (`Preset Default` / `Force On` / `Force Off`) and **`Compare Normal Vision (20/20)`** anytime.
+- Use the **`Clinical Preset`** dropdown inside **`Quick Controls`** to switch between all 14 clinical profiles immediately while keeping your per-game `Depth Scale` & `FOV` intact, or choose **`Custom (Sliders Below)`** (or load a `Presets/*.ini` file) to adjust individual parameters.
+- Scrub **`Preset Severity Scale`** (`0x–2x`) to dial single-condition presets (3–14) from mild to severe, toggle **`Glasses`** (`Preset Default` / `Force On` / `Force Off`), and switch **`Compare Normal (20/20)`** between **`Off`**, **`Split-Screen`**, and **`Full 20/20`**.
 
 ### 2. Calibrate 3D Depth (30 seconds, per game)
 1. In ReShade's **Add-ons → Generic Depth** tab, ensure the active 3D scene depth buffer is checked (and `RESHADE_DEPTH_INPUT_IS_REVERSED` / `UPSIDE_DOWN` match the game).
-2. Open `Vuarbit.fx` → **`Depth & Game Calibration`** → set **`Depth Source`** to **`Debug Depth (Meters)`**.
-3. Adjust **`Depth Scale (Meters)`** until nearby objects (`~1–2.5 m`) appear yellow/green, midground (`2.5–6 m`) green/cyan, and distant buildings/hills blue/white.
-4. Switch **`Depth Source`** back to **`Auto Depth Buffer (3D)`** and set **`Game Vertical FOV (deg)`** to match your game's vertical FOV.
-5. If a game has no usable depth buffer, switch **`Depth Source`** to **`Fixed Distance (No Depth)`**—acuity, macular/retinal pathologies, CVD, cataracts, glare, and diplopia still work cleanly.
+2. Open `Vuarbit.fx` → **`Depth & Game Calibration`** → set **`Depth Source`** to **`Debug Depth`**.
+3. Aim the center reticle at an object at a known distance and drag **`Depth Scale`** (or double-click to type) until the live white marker on the bottom scale bar matches (`<1 m` Red, `1–2.5 m` Yellow, `2.5–6 m` Green, `6–15 m` Cyan, `15–40 m` Blue).
+4. Switch **`Depth Source`** back to **`Auto 3D Depth`** and set **`Game Vertical FOV`** in the same section to match your game's vertical FOV.
+5. If a game has no usable depth buffer, switch **`Depth Source`** to **`Fixed Distance`**—acuity, macular/retinal pathologies, CVD, cataracts, glare, and diplopia still work cleanly.
 
 ### 3. Keeping Game HUD / Menus Sharp (Pre-HUD Rendering)
 ReShade runs after the game draws its HUD, so heavy blur or scotomas affect menus, minimaps, and subtitles unless excluded:
@@ -50,7 +50,7 @@ ReShade runs after the game draws its HUD, so heavy blur or scotomas affect menu
 <summary><strong>Verified Game Recipe: Cyberpunk 2077 (Depth + Clean HUD &amp; Subtitles)</strong></summary>
 
 1. **Depth Calibration (`Vuarbit.fx` → `Depth & Game Calibration`):**
-   - Set **`Depth Scale (Meters)`** to **`0.007`** (and keep `RESHADE_DEPTH_INPUT_IS_REVERSED=1`, `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN=0` in ReShade Generic Depth).
+   - Set **`Depth Scale`** to **`0.015`** (and keep `RESHADE_DEPTH_INPUT_IS_REVERSED=1`, `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN=0` in ReShade Generic Depth).
 2. **Pre-HUD Stack (keeps HUD, minimap, and subtitles sharp):**
    - Install **ReShade** with **Full Add-on Support**.
    - Install **RED4ext**, **Cyber Engine Tweaks (CET)**, and **REDGraph** (ensure every plugin version matches your installed game patch).
@@ -63,7 +63,7 @@ ReShade runs after the game draws its HUD, so heavy blur or scotomas affect menu
 Use `Vuarbit.fx` as a zero-SDK, engine-agnostic playtest tool on Unreal, Unity, Godot, or custom PC builds without modifying game code:
 - **Pre-HUD ON:** audit world readability, lighting transitions, signage, and silhouette contrast.
 - **Pre-HUD OFF (vanilla ReShade default — no REST/ClearFrame needed):** audit subtitle sizing/contrast, minimaps, reticles, and color-coded UI under Low Vision, AMD, Cataracts, Presbyopia, or Color Vision Deficiency.
-- Bind ReShade **Next/Previous Preset** keys (or toggle **`Compare Normal Vision (20/20)`**) to sweep all 15 clinical profiles during a single playtest session.
+- Switch conditions via **`Clinical Preset`** (or toggle **`Compare Normal (20/20)`** → **`Split-Screen`** / **`Full 20/20`**) to sweep all 14 profiles without resetting your calibrated `Depth Scale` & `FOV` (note: cycling standalone `Presets/*.ini` via ReShade hotkeys overwrites all uniforms unless each `.ini` carries your game's `DepthScaleMeters`).
 
 ---
 
