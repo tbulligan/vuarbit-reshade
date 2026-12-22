@@ -1511,29 +1511,92 @@ float3 computeAmdMasks(float2 pFovea, float amd) {
     return float3(scotomaMask, coreMask, scotomaR);
 }
 
+float3 evalGlaucomaEye(float2 pFovea, float gRaw, float eyeSign) {
+    float g = saturate(gRaw);
+    if (g <= 0.005) return float3(0.0, 0.0, 0.0);
+    // OD (+1): nasal = left (-x), temporal = right (+x); OS (-1): mirrored with natural inter-eye asymmetry
+    float nasalX = -pFovea.x * eyeSign;
+    float r = length(pFovea);
+    float gAng = r > 1e-4 ? atan2(pFovea.y, nasalX) : 0.0;
+    float isOS = step(0.0, -eyeSign);
+    float phase = isOS * 1.65;
+
+    float patchTex = clamp(
+        0.88 + 0.14 * sin(gAng * 3.0 + 0.7 + phase) * cos(r * 11.0 - 0.4 + phase * 0.5)
+             + 0.10 * sin(nasalX * 9.0 + pFovea.y * 8.0 + 0.5 + phase),
+        0.72,
+        1.12
+    );
+
+    // Horizontal nasal raphe with subtle organic undulation (RNFL bundles respect y = 0 nasally)
+    float rapheY = pFovea.y + 0.018 * sin(nasalX * 11.0 + phase);
+    float supRaphe = sstep(-0.028, 0.038, rapheY);
+    float infRaphe = 1.0 - sstep(-0.038, 0.028, rapheY);
+
+    // Superior Bjerrum arcuate + superior Ronne nasal step (dominant in OD, slightly shifted in OS)
+    float supWeight = lerp(1.0, 0.86, isOS);
+    float supArcW = lerp(0.085, 0.185, sstep(0.15, 0.78, g));
+    float rSupArc = length(float2((nasalX - 0.04) * 0.78, (pFovea.y - (0.02 + 0.03 * isOS)) * 1.05));
+    float dSupArc = (rSupArc - (0.25 + 0.02 * isOS)) / supArcW;
+    float supDiscReach = sstep(-0.28, -0.02, nasalX);
+    float supArcuate = exp(-(dSupArc * dSupArc)) * supRaphe * supDiscReach * patchTex;
+
+    float nasalEdge = lerp(0.32, 0.10, sstep(0.12, 0.72, g));
+    float supNasalStep = supRaphe * sstep(nasalEdge, nasalEdge + 0.18, nasalX)
+        * sstep(0.14, 0.28, r) * patchTex;
+    float supField = saturate(max(supArcuate, supNasalStep * sstep(0.12, 0.52, g)))
+        * sstep(0.03, 0.44, g) * supWeight;
+
+    // Asymmetric inferior arcuate + inferior-nasal step (emerges earlier in OS for non-mirrored bilateral POAG)
+    float infStart = lerp(0.38, 0.18, isOS);
+    float infOnset = sstep(infStart, infStart + 0.40, g);
+    float infArcW = lerp(0.08, 0.175, sstep(0.32, 0.86, g));
+    float rInfArc = length(float2((nasalX - 0.06) * 0.80, (pFovea.y + 0.04) * 1.08));
+    float dInfArc = (rInfArc - 0.28) / infArcW;
+    float infArcuate = exp(-(dInfArc * dInfArc)) * infRaphe * sstep(-0.20, 0.10, nasalX) * patchTex;
+    float infNasalEdge = lerp(0.26, 0.16, isOS);
+    float infNasalStep = infRaphe * sstep(infNasalEdge, infNasalEdge + 0.18, nasalX)
+        * sstep(0.18, 0.32, r) * patchTex;
+    float infField = saturate(max(infArcuate * 0.92, infNasalStep * 0.88)) * infOnset;
+
+    // Advanced constriction (>56%): spares temporal crescent & central macular island until late stage (>80%)
+    float adv = sstep(0.56, 0.95, g);
+    float tempCrescent = sstep(0.22, 0.46, -nasalX) * (1.0 - sstep(0.16, 0.34, abs(pFovea.y)))
+        * (1.0 - sstep(0.76, 0.94, g));
+    float constrictR = lerp(0.58, 0.03, adv);
+    float constrictW = lerp(0.22, 0.055, adv);
+    float effR = r + max(0.0, nasalX) * 0.16 - tempCrescent * 0.28;
+    float advPeriph = sstep(constrictR, constrictR + constrictW, effR) * sstep(0.50, 0.82, g);
+
+    // Central foveal preservation until late-stage macular split (>70%)
+    float foveaClearR = lerp(0.132, 0.015, sstep(0.70, 0.96, g));
+    float foveaGuard = sstep(foveaClearR * 0.70, foveaClearR * 1.35, r);
+
+    float rawLoss = max(max(supField, infField), advPeriph);
+    float totalBlind = sstep(0.92, 1.0, g);
+    float lossMask = saturate(max(rawLoss * foveaGuard, totalBlind));
+
+    float endStage = sstep(0.72, 0.96, g);
+    float outerDark = saturate(lossMask * sstep(lerp(0.26, 0.02, endStage), lerp(0.54, 0.10, endStage), r) * endStage * 0.92);
+    return float3(lossMask, outerDark, totalBlind);
+}
+
 float3 computeGlaucomaMasks(float2 pFovea, float glaucoma, float domIsOS) {
     float domSign = lerp(1.0, -1.0, step(0.5, domIsOS));
-    float nasalX = -pFovea.x * domSign;
-    float r = length(pFovea);
-    float gAng = r > 1e-4 ? atan2(pFovea.y, pFovea.x) : 0.0;
-    float rArc = length(float2(pFovea.x * 0.85, pFovea.y * 1.15));
-    float dArc = (rArc - 0.27) / 0.11;
-    float arcPatch = 0.76 + 0.24 * sin(gAng * 5.0 + 0.6) * cos(gAng * 3.0 - 0.9);
-    float nasalStep = sstep(0.02, 0.20, nasalX) * sstep(0.14, 0.32, r) * (1.0 - sstep(0.18, 0.34, abs(pFovea.y - 0.05)));
-    float bjerrumBand = max(
-        exp(-(dArc * dArc)) * sstep(-0.18, 0.18, nasalX) * sstep(0.06, 0.18, abs(pFovea.y) + max(0.0, nasalX) * 0.45) * arcPatch,
-        nasalStep * 0.72
-    );
-    float periphStart = lerp(0.58, 0.0, saturate(glaucoma / 0.95));
-    float periphWidth = lerp(0.24, 0.06, sstep(0.65, 0.98, glaucoma));
-    float periphMask = sstep(periphStart, periphStart + periphWidth, r);
-    float lossMask = saturate(max(periphMask, bjerrumBand * sstep(0.15, 0.65, glaucoma) * 0.92) * sstep(0.02, 0.35, glaucoma));
-    float endStage = sstep(0.68, 0.96, glaucoma);
-    float darkInner = lerp(0.28, 0.015, endStage);
-    float darkOuter = lerp(0.62, 0.09, endStage);
-    float outerDark = sstep(darkInner, darkOuter, r) * endStage;
-    float totalBlind = sstep(0.92, 1.0, glaucoma);
+    float3 mA = evalGlaucomaEye(pFovea, glaucoma, domSign);
+    // 2D binocular screen-space: Crabb & Viswanathan (2005) Integrated Visual Field + binocular summation/rivalry carry
+    float3 mB = evalGlaucomaEye(pFovea, glaucoma, -domSign);
+    float fellowCarry = lerp(0.28, 0.78, sstep(0.05, 0.70, saturate(glaucoma)));
+    float lossMask = saturate(max(min(mA.x, mB.x), max(mA.x, mB.x) * fellowCarry));
+    float outerDark = saturate(max(min(mA.y, mB.y), max(mA.y, mB.y) * fellowCarry * 0.85));
+    float totalBlind = min(mA.z, mB.z);
     return float3(lossMask, outerDark, totalBlind);
+}
+
+float3 capScotomaTap(float3 c) {
+    float y = max(0.0, dot(c, float3(0.2126, 0.7152, 0.0722)));
+    float softY = y <= 1.45 ? y : (1.45 + (y - 1.45) / (1.0 + (y - 1.45) * 4.0));
+    return y > 1e-4 ? c * (softY / y) : float3(0.0, 0.0, 0.0);
 }
 
 float4 computeRpMasks(float2 pFovea, float rp, float dimness) {
@@ -1637,7 +1700,9 @@ float3 applyLinearPathologies(
         float scotomaR = amdM.z;
         float2 ringDir = rFov > 1e-4 ? (pFovea / rFov) : float2(1.0, 0.0);
         float2 ringOff = uvOffsetFromYUp(ringDir * (scotomaR * 0.65), aspect, invFovScale);
-        float3 fillCol = (0.55 * sampleBlurEye(uv) + 0.45 * sampleBlurEye(uv + ringOff)) * sunTint;
+        float3 amdCenter = capScotomaTap(sampleBlurEye(uv) * sunTint);
+        float3 amdRing = capScotomaTap(sampleBlurEye(uv + ringOff) * sunTint);
+        float3 fillCol = 0.55 * amdCenter + 0.45 * amdRing;
         float fillLuma = dot(fillCol, float3(0.2126, 0.7152, 0.0722));
         float3 mutedFill = lerp(fillCol, float3(fillLuma, fillLuma, fillLuma) * 0.84, 0.56 + 0.36 * cp.amd);
         float centralHalo = 1.0 - sstep(scotomaR * 0.5, scotomaR * 1.55, rFov);
@@ -1649,25 +1714,73 @@ float3 applyLinearPathologies(
         retinalVis *= (1.0 - amdScotoma);
     }
 
-    // 4. Crabb (2013) Glaucoma
+    // 4. Crabb (2013) Glaucoma: bilateral IVF Bjerrum arcuate + Ronne nasal step with HDR-safe cortical filling-in
     if (cp.glaucoma > 0.005) {
-        float r = length(pFovea);
         float3 gM = computeGlaucomaMasks(pFovea, cp.glaucoma, cp.domIsOS);
         float lossMask = gM.x;
         float outerDark = gM.y;
         float totalBlind = gM.z;
-        float2 dirFov = r > 1e-4 ? (pFovea / r) : float2(1.0, 0.0);
-        float3 gBlur = 0.5 * (
-            sampleBlurEye(uv) +
-            sampleBlurEye(uv + uvOffsetFromYUp(dirFov * 0.020, aspect, invFovScale))
-        ) * sunTint;
-        float gLuma = dot(gBlur, float3(0.2126, 0.7152, 0.0722));
-        float3 filled = lerp(gBlur, float3(gLuma, gLuma, gLuma), 0.58);
-        float capY = min(gLuma, 0.50);
-        filled = lerp(filled, float3(capY, capY, capY), 0.30);
-        linCol = lerp(linCol, filled, lossMask * 0.92);
+        if (lossMask > 0.005) {
+            float3 cC = sampleBlurEye(uv) * sunTint;
+            float yC = dot(cC, float3(0.2126, 0.7152, 0.0722));
+            float rIn = lerp(0.010, FastOptics ? 0.018 : 0.015, lossMask);
+            float dIn = rIn * 0.7071068;
+            float rOut = lerp(0.016, 0.026, lossMask);
+            float3 r0 = sampleBlurEye(uv + uvOffsetFromYUp(float2( dIn,  dIn), aspect, invFovScale)) * sunTint;
+            float3 r1 = sampleBlurEye(uv + uvOffsetFromYUp(float2(-dIn,  dIn), aspect, invFovScale)) * sunTint;
+            float3 r2 = sampleBlurEye(uv + uvOffsetFromYUp(float2( dIn, -dIn), aspect, invFovScale)) * sunTint;
+            float3 r3 = sampleBlurEye(uv + uvOffsetFromYUp(float2(-dIn, -dIn), aspect, invFovScale)) * sunTint;
+            float y0 = dot(r0, float3(0.2126, 0.7152, 0.0722));
+            float y1 = dot(r1, float3(0.2126, 0.7152, 0.0722));
+            float y2 = dot(r2, float3(0.2126, 0.7152, 0.0722));
+            float y3 = dot(r3, float3(0.2126, 0.7152, 0.0722));
+            float ySurr = (y0 + y1 + y2 + y3 - max(max(y0, y1), max(y2, y3))) * 0.333333;
+
+            float yRef = min(yC, ySurr);
+            float3 r4 = float3(0.0, 0.0, 0.0); float3 r5 = float3(0.0, 0.0, 0.0);
+            float3 r6 = float3(0.0, 0.0, 0.0); float3 r7 = float3(0.0, 0.0, 0.0);
+            float y4 = 0.0; float y5 = 0.0; float y6 = 0.0; float y7 = 0.0;
+            if (!FastOptics) {
+                r4 = sampleBlurEye(uv + uvOffsetFromYUp(float2( rOut,  0.0), aspect, invFovScale)) * sunTint;
+                r5 = sampleBlurEye(uv + uvOffsetFromYUp(float2(-rOut,  0.0), aspect, invFovScale)) * sunTint;
+                r6 = sampleBlurEye(uv + uvOffsetFromYUp(float2( 0.0,  rOut), aspect, invFovScale)) * sunTint;
+                r7 = sampleBlurEye(uv + uvOffsetFromYUp(float2( 0.0, -rOut), aspect, invFovScale)) * sunTint;
+                y4 = dot(r4, float3(0.2126, 0.7152, 0.0722));
+                y5 = dot(r5, float3(0.2126, 0.7152, 0.0722));
+                y6 = dot(r6, float3(0.2126, 0.7152, 0.0722));
+                y7 = dot(r7, float3(0.2126, 0.7152, 0.0722));
+                float yOutTrim = (y4 + y5 + y6 + y7 - max(max(y4, y5), max(y6, y7))) * 0.333333;
+                yRef = min(yRef, yOutTrim);
+            }
+            float yLim = yRef * 1.40 + 0.04;
+            float invScale = 4.5 / max(yRef, 0.05);
+            float wC = 0.24 / (1.0 + max(0.0, yC - yLim) * invScale);
+            float w0 = 0.14 / (1.0 + max(0.0, y0 - yLim) * invScale);
+            float w1 = 0.14 / (1.0 + max(0.0, y1 - yLim) * invScale);
+            float w2 = 0.14 / (1.0 + max(0.0, y2 - yLim) * invScale);
+            float w3 = 0.14 / (1.0 + max(0.0, y3 - yLim) * invScale);
+            float3 capC = capScotomaTap(cC);
+            float3 fillAcc = capC * wC + capScotomaTap(r0) * w0 + capScotomaTap(r1) * w1 + capScotomaTap(r2) * w2 + capScotomaTap(r3) * w3;
+            float wFill = wC + w0 + w1 + w2 + w3;
+            if (!FastOptics) {
+                float w4 = 0.07 / (1.0 + max(0.0, y4 - yLim) * invScale);
+                float w5 = 0.07 / (1.0 + max(0.0, y5 - yLim) * invScale);
+                float w6 = 0.07 / (1.0 + max(0.0, y6 - yLim) * invScale);
+                float w7 = 0.07 / (1.0 + max(0.0, y7 - yLim) * invScale);
+                fillAcc += capScotomaTap(r4) * w4 + capScotomaTap(r5) * w5 + capScotomaTap(r6) * w6 + capScotomaTap(r7) * w7;
+                wFill += w4 + w5 + w6 + w7;
+            }
+
+            float3 fillMean = fillAcc / max(wFill, 1e-4);
+            float fillLuma = dot(fillMean, float3(0.2126, 0.7152, 0.0722));
+            float3 filled = lerp(fillMean, float3(fillLuma, fillLuma, fillLuma), 0.64);
+            filled = lerp(filled, float3(fillLuma, fillLuma, fillLuma) * 0.90, 0.26);
+
+            float3 stage1 = lerp(linCol, capC, sstep(0.04, 0.48, lossMask));
+            linCol = lerp(stage1, filled, sstep(0.20, 0.88, lossMask));
+        }
         linCol *= (1.0 - max(outerDark, totalBlind));
-        retinalVis *= (1.0 - max(lossMask * 0.92, max(outerDark, totalBlind)));
+        retinalVis *= (1.0 - max(lossMask, max(outerDark, totalBlind)));
     }
 
     // 5. Diabetic Retinopathy
