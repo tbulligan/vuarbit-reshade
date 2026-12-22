@@ -5,7 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -108,17 +108,20 @@ for (const sm of fxNoComments.matchAll(/sampler2D\s+(\w+)\s*\{([\s\S]*?)\}/g)) {
   samplers.set(sm[1], texMatch ? texMatch[1] : null);
 }
 
-const pixelShaders = new Map();
-for (const ps of fxNoComments.matchAll(/float4\s+(\w+PS)\s*\([^)]*\)\s*:\s*SV_Target\s*\{/g)) {
-  const start = ps.index + ps[0].length;
+function extractBraceBlock(src, openIdx) {
   let depth = 1;
-  let i = start;
-  while (i < fxNoComments.length && depth > 0) {
-    if (fxNoComments[i] === '{') depth += 1;
-    else if (fxNoComments[i] === '}') depth -= 1;
+  let i = openIdx + 1;
+  while (i < src.length && depth > 0) {
+    if (src[i] === '{') depth += 1;
+    else if (src[i] === '}') depth -= 1;
     i += 1;
   }
-  pixelShaders.set(ps[1], fxNoComments.slice(start, i - 1));
+  return src.slice(openIdx + 1, i - 1);
+}
+
+const pixelShaders = new Map();
+for (const ps of fxNoComments.matchAll(/float4\s+(\w+PS)\s*\([^)]*\)\s*:\s*SV_Target\s*\{/g)) {
+  pixelShaders.set(ps[1], extractBraceBlock(fxNoComments, ps.index + ps[0].length - 1));
 }
 
 // 4. Verify technique passes & no read-write target hazards
@@ -146,11 +149,13 @@ assert(passCount === 9, `Expected 9 passes in Vuarbit technique, found ${passCou
 // 5. Validate all 15 .ini presets against Vuarbit.fx uniforms & ranges
 const iniFiles = fs.readdirSync(PRESETS_DIR).filter((f) => f.endsWith('.ini')).sort();
 assert(iniFiles.length === 15, `Expected 15 preset .ini files, found ${iniFiles.length}`);
+const parsedPresets = [];
 for (const file of iniFiles) {
   const txt = fs.readFileSync(path.join(PRESETS_DIR, file), 'utf8');
   assert(txt.includes('Techniques=Vuarbit@Vuarbit.fx'), `${file} missing Techniques=Vuarbit@Vuarbit.fx`);
   assert(txt.includes('[Vuarbit.fx]'), `${file} missing [Vuarbit.fx] section`);
   const section = txt.split('[Vuarbit.fx]')[1] || '';
+  const values = {};
   for (const line of section.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith(';')) continue;
@@ -164,7 +169,89 @@ for (const file of iniFiles) {
     if (spec) {
       assert(val >= spec.min - 1e-6 && val <= spec.max + 1e-6, `${file}: ${key}=${val} out of range [${spec.min}, ${spec.max}]`);
     }
+    values[key] = val;
   }
+  assert(values.Preset === 0, `${file}: expected Preset=0 so explicit sliders apply, got ${values.Preset}`);
+  parsedPresets.push({ file, values });
+}
+
+// 5b. Verify Vuarbit.fx built-in Preset 1..15 blocks match Presets/*.ini 1:1
+const CLINICAL_FIELDS = [
+  ['aphakia', 'Aphakia'], ['lensProfile', 'LensProfile'], ['lensPowerD', 'LensPowerD'],
+  ['nearAddD', 'NearAddD'], ['lensCylD', 'LensCylD'], ['lensAxisDeg', 'LensAxisDeg'],
+  ['myopiaD', 'MyopiaD'], ['presbyopiaD', 'PresbyopiaD'], ['astigmatismD', 'AstigmatismD'],
+  ['astigmatismAxisDeg', 'AstigmatismAxisDeg'], ['vodAcuity', 'VodAcuity'], ['vosAcuity', 'VosAcuity'],
+  ['diplopiaH', 'DiplopiaH'], ['diplopiaV', 'DiplopiaV'], ['mlnScale', 'MlnScale'],
+  ['phosphenes', 'Phosphenes'], ['floaters', 'Floaters'], ['glaucoma', 'Glaucoma'],
+  ['amd', 'WetAMD'], ['albinism', 'OcularAlbinism'], ['cataract', 'Cataract'],
+  ['diabeticRetinopathy', 'DiabeticRetinopathy'], ['retinitisPigmentosa', 'RetinitisPigmentosa'],
+  ['cvdType', 'CvdType'], ['cvdSeverity', 'CvdSeverity'],
+];
+
+const rpMatch = /ClinicalParams\s+resolveParams\s*\(\s*\)\s*\{/.exec(fxNoComments);
+assert(Boolean(rpMatch), 'resolveParams() not found in Vuarbit.fx');
+if (rpMatch) {
+  const rpBody = extractBraceBlock(fxNoComments, rpMatch.index + rpMatch[0].length - 1);
+  const initSection = rpBody.split(/if\s*\(\s*Preset\s*==\s*0\s*\)/)[0] || '';
+  const fxDefaults = {};
+  for (const [, k, v] of initSection.matchAll(/cp\.(\w+)\s*=\s*([-0-9.]+)\s*;/g)) {
+    fxDefaults[k] = Number(v);
+  }
+  const fxPresetBlocks = new Map();
+  for (const pm of rpBody.matchAll(/else\s+if\s*\(\s*Preset\s*==\s*(\d+)\s*\)\s*\{/g)) {
+    fxPresetBlocks.set(Number(pm[1]), extractBraceBlock(rpBody, pm.index + pm[0].length - 1));
+  }
+  assert(fxPresetBlocks.size === parsedPresets.length, `Expected ${parsedPresets.length} Preset blocks in Vuarbit.fx, found ${fxPresetBlocks.size}`);
+  for (let i = 0; i < parsedPresets.length; i += 1) {
+    const id = i + 1;
+    const { file, values: ini } = parsedPresets[i];
+    const body = fxPresetBlocks.get(id);
+    assert(body !== undefined, `Missing Preset == ${id} block in Vuarbit.fx`);
+    if (body === undefined) continue;
+    const fxVals = { ...fxDefaults };
+    for (const [, k, v] of body.matchAll(/cp\.(\w+)\s*=\s*([-0-9.]+)\s*;/g)) {
+      fxVals[k] = Number(v);
+    }
+    const defaultGlasses = /defaultGlasses\s*=\s*true\s*;/.test(body);
+    const expectedGlassesMode = defaultGlasses ? 1 : 2;
+    assert(ini.GlassesMode === expectedGlassesMode, `Preset ${id} (${file}): defaultGlasses=${defaultGlasses} requires GlassesMode=${expectedGlassesMode}, got ${ini.GlassesMode}`);
+    for (const [fxKey, iniKey] of CLINICAL_FIELDS) {
+      assert(Object.hasOwn(fxVals, fxKey), `Preset ${id} (${file}): resolveParams() missing initializer for cp.${fxKey}`);
+      assert(
+        Math.abs(fxVals[fxKey] - ini[iniKey]) <= 1e-4,
+        `Preset ${id} (${file}) drift on ${iniKey}: Vuarbit.fx=${fxVals[fxKey]} vs ini=${ini[iniKey]}`,
+      );
+    }
+  }
+}
+
+// 5c. Verify parity against sibling ../vuarbit/src/personas.js when present locally
+const UPSTREAM_PERSONAS = path.resolve(ROOT, '..', 'vuarbit', 'src', 'personas.js');
+const LENS_ENUM = ['none', 'aphakic_bifocal', 'single_vision', 'bifocal', 'progressive', 'pseudophakic_iol', 'sunglasses'];
+const CVD_ENUM = ['none', 'deutan', 'protan', 'tritan', 'achromatopsia'];
+let upstreamChecked = false;
+if (fs.existsSync(UPSTREAM_PERSONAS)) {
+  const { PERSONAS } = await import(pathToFileURL(UPSTREAM_PERSONAS).href);
+  assert(PERSONAS.length === parsedPresets.length, `Upstream persona count (${PERSONAS.length}) != ReShade presets (${parsedPresets.length})`);
+  for (let i = 0; i < Math.min(PERSONAS.length, parsedPresets.length); i += 1) {
+    const p = PERSONAS[i];
+    const { file, values: ini } = parsedPresets[i];
+    const expectedGlassesMode = p.defaultGlassesOn ? 1 : 2;
+    assert(ini.GlassesMode === expectedGlassesMode, `Upstream ${p.id} (${file}): defaultGlassesOn=${p.defaultGlassesOn} requires GlassesMode=${expectedGlassesMode}, got ${ini.GlassesMode}`);
+    for (const [vKey, iniKey] of CLINICAL_FIELDS) {
+      const expected = p.settings[vKey];
+      const actual = vKey === 'lensProfile'
+        ? LENS_ENUM[ini[iniKey]]
+        : vKey === 'cvdType'
+          ? CVD_ENUM[ini[iniKey]]
+          : ini[iniKey];
+      const ok = typeof expected === 'number'
+        ? Math.abs(expected - actual) <= 1e-4
+        : expected === actual;
+      assert(ok, `Upstream drift on ${p.id}.${vKey} (${file}): vuarbit=${expected} vs reshade=${actual}`);
+    }
+  }
+  upstreamChecked = true;
 }
 
 // 6. Verify invertible SDR <-> pseudo-HDR highlight shoulder identity
@@ -208,4 +295,4 @@ if (failures > 0) {
   console.error(`\n${failures} check(s) failed.`);
   process.exit(1);
 }
-console.log(`ALL CHECKS PASSED: Vuarbit.fx (${uniforms.size} uniforms, ${passCount} passes) + ${iniFiles.length} presets verified.`);
+console.log(`ALL CHECKS PASSED: Vuarbit.fx (${uniforms.size} uniforms, ${passCount} passes) + ${iniFiles.length} presets verified${upstreamChecked ? ' (+ upstream ../vuarbit parity)' : ''}.`);
