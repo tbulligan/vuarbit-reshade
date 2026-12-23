@@ -74,7 +74,7 @@ Use `Vuarbit.fx` as a zero-SDK, engine-agnostic playtest tool on Unreal, Unity, 
 | Target | Links | Best For |
 | --- | --- | --- |
 | **Vuarbit Web & Quest VR** | [Live](https://vuarbit.bulligan.com/) · [GitHub](https://github.com/tbulligan/vuarbit) | Zero-install 3D clinical scenes & true dual-eye stereo OD/OS VR |
-| **Vuarbit Vision Overlay** | [Chrome Web Store](https://chromewebstore.google.com/detail/vuarbit-vision-overlay/becncnncemhmmkcilhfbjepelccnllil) · [GitHub](https://github.com/tbulligan/vuarbit-ext) | Live web pages, Figma prototypes, and fullscreen video |
+| **Vuarbit Vision Overlay** | [Chrome Web Store](https://chromewebstore.google.com/detail/vuarbit-vision-overlay/becncnncemhmmkcilhfbjepelccnllil) · [GitHub](https://github.com/tbulligan/vuarbit-ext) | Live web pages, design prototypes, and fullscreen video |
 | **Vuarbit for ReShade** *(this repo)* | [GitHub](https://github.com/tbulligan/vuarbit-reshade) | Any single-player PC game or local dev build with 3D depth |
 
 ---
